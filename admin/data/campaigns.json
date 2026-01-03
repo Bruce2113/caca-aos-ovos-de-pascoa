@@ -1,0 +1,35 @@
+[
+    {
+        "id": "camp_58ee4abc558f",
+        "name": "campanha 1",
+        "shopping_id": "shop_99f621208024",
+        "shopping_name": "Bourbon",
+        "start_date": "2025-12-17",
+        "end_date": "2025-12-23",
+        "active": true,
+        "created_at": "2025-12-16T23:01:04-03:00",
+        "updated_at": "2025-12-20T14:50:50-03:00"
+    },
+    {
+        "id": "camp_f3c5cc3e36c3",
+        "name": "campanha 2",
+        "shopping_id": "shop_99f621208024",
+        "shopping_name": "Bourbon",
+        "start_date": "2025-12-17",
+        "end_date": "2025-12-19",
+        "active": true,
+        "created_at": "2025-12-16T23:14:31-03:00",
+        "updated_at": "2025-12-20T14:50:14-03:00"
+    },
+    {
+        "id": "camp_1b50faa0cab7",
+        "name": "3",
+        "shopping_id": "shop_2b9b94a11984",
+        "shopping_name": "novo shopping",
+        "start_date": "",
+        "end_date": "2025-12-23",
+        "active": true,
+        "created_at": "2025-12-20T14:25:21-03:00",
+        "updated_at": "2025-12-20T14:25:21-03:00"
+    }
+]

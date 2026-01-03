@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Caça aos Ovos</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#5b3fd9" />
+  <style>
+    body{margin:0;font-family:Arial;background:#f4f6fb}
+    header{background:#5b3fd9;color:#fff;padding:12px 16px;text-align:center}
+    main{padding:16px;min-height:calc(100vh - 110px)}
+    .card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.06);margin-bottom:16px}
+    .btn{background:#5b3fd9;color:#fff;border:none;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:bold}
+    .btn2{background:#fff;color:#5b3fd9;border:1px solid #5b3fd9;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:bold}
+    nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid #ddd}
+    nav button{flex:1;padding:10px 4px;border:none;background:#fff;cursor:pointer;font-size:12px}
+    nav button.active{color:#5b3fd9;font-weight:bold}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+    .modal{background:#fff;border-radius:12px;padding:18px;max-width:380px}
+    .modal h2{margin-top:0}
+  </style>
+</head>
+<body>
+  <header><h1>Caça aos Ovos</h1></header>
+  <main id="view"></main>
+  <nav>
+    <button data-view="home" class="active">🏠<div>Início</div></button>
+    <button data-view="captura">📷<div>Capturar</div></button>
+    <button data-view="mapa">🗺️<div>Mapa</div></button>
+    <button data-view="perfil">👤<div>Perfil</div></button>
+  </nav>
+  <script src="app.js"></script>
+</body>
+</html>

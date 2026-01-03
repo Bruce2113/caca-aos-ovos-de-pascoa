@@ -1,0 +1,5 @@
+{
+  "gps_enabled": true,
+  "gps_radius_meters": 10,
+  "performance_mode": false
+}

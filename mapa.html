@@ -1,0 +1,539 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>Mapa dos Ovos (v2.1)</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    html,body{margin:0;height:100%;font-family:Arial,Helvetica,sans-serif;background:#0b0b0f;}
+
+    header{
+      position:fixed;top:0;left:0;right:0;z-index:50;
+      padding:10px 12px;
+      background:linear-gradient(to bottom, rgba(10,10,15,.88), rgba(10,10,15,.25));
+      color:#fff;
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      backdrop-filter: blur(6px);
+    }
+    header .left{display:flex;flex-direction:column;gap:4px;}
+    header .title{font-weight:800;font-size:14px;letter-spacing:.2px}
+    header .sub{font-size:12px;opacity:.85}
+    header .right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+
+    .pill{
+      display:inline-flex;align-items:center;gap:6px;
+      background:rgba(255,255,255,.12);
+      border:1px solid rgba(255,255,255,.14);
+      padding:6px 10px;border-radius:999px;
+      font-size:12px;color:#fff;
+      user-select:none;
+      white-space:nowrap;
+    }
+    .btn{
+      border:0;border-radius:12px;padding:10px 12px;
+      background:#5b3fd9;color:#fff;font-weight:800;cursor:pointer;
+    }
+    .btn.secondary{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18)}
+    .btn:active{transform:scale(.98)}
+
+    #map{
+      position:fixed;inset:0;
+      top:0;
+      z-index:1;
+    }
+
+    /* Alvo no meio (pokémon style) */
+    #targetWrap{
+      position:fixed;left:50%;top:50%;
+      transform:translate(-50%,-50%);
+      z-index:60;
+      width:86px;height:86px;
+      display:flex;align-items:center;justify-content:center;
+      pointer-events:auto;
+    }
+    #target{
+      width:86px;height:86px;
+      object-fit:contain;
+      filter: drop-shadow(0 10px 12px rgba(0,0,0,.35));
+      cursor:pointer;
+      user-select:none;
+      -webkit-user-drag:none;
+    }
+
+    #bottomBar{
+      position:fixed;left:0;right:0;bottom:0;z-index:55;
+      padding:10px 12px 14px;
+      background:linear-gradient(to top, rgba(10,10,15,.88), rgba(10,10,15,.15));
+      color:#fff;
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      backdrop-filter: blur(6px);
+    }
+
+    #msg{
+      position:fixed;left:12px;right:12px;top:64px;z-index:70;
+      background:rgba(0,0,0,.55);
+      border:1px solid rgba(255,255,255,.12);
+      color:#fff;
+      padding:10px 12px;border-radius:14px;
+      font-size:13px;line-height:1.25;
+      display:none;
+    }
+
+    .egg-icon{
+      font-size:28px;
+      filter: drop-shadow(0 2px 2px rgba(0,0,0,.35));
+    }
+    .player-icon{
+      font-size:22px;
+      filter: drop-shadow(0 2px 2px rgba(0,0,0,.35));
+    }
+
+    .pulse{ animation:pulse .9s infinite; }
+    @keyframes pulse{
+      0%{transform:scale(1)}
+      50%{transform:scale(1.06)}
+      100%{transform:scale(1)}
+    }
+
+    .leaflet-container { background:#0b0b0f; }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="left">
+      <div class="title">Mapa dos Ovos</div>
+      <div class="sub" id="subTitle">Carregando planta…</div>
+    </div>
+    <div class="right">
+      <span class="pill" id="pillEggs">🥚 0</span>
+      <span class="pill" id="pillDist">📏 -</span>
+      <button class="btn secondary" id="btnCenter">Centralizar</button>
+      <button class="btn secondary" id="btnFollow">Seguir: OFF</button>
+    </div>
+  </header>
+
+  <div id="map"></div>
+
+  <!-- Alvo -->
+  <div id="targetWrap" title="Toque para capturar">
+    <img id="target" src="/alvo.png" alt="alvo">
+  </div>
+
+  <div id="msg"></div>
+
+  <div id="bottomBar">
+    <div class="pill" id="pillSelected">🎯 Ovo: nenhum</div>
+    <div style="display:flex;gap:10px;">
+      <button class="btn secondary" id="btnBack">Voltar</button>
+      <button class="btn" id="btnAR" style="display:none;">ABRIR AR</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // =========================
+  // URLs
+  // =========================
+  const EGGS_URL       = "/admin/data/eggs.json";
+  const SETTINGS_URL   = "/admin/data/settings.json";
+  const FLOORPLANS_URL = "/admin/data/floorplans.json";
+
+  // =========================
+  // Querystring
+  // =========================
+  const qs = new URLSearchParams(location.search);
+  const campaignId = qs.get("campaign_id") || "";
+  const shoppingId = qs.get("shopping_id") || ""; // overlay por shopping
+  const returnTo   = qs.get("return_to") || "/index.html?view=captura";
+  const arPage     = "/captura-ar.html";
+
+  // =========================
+  // UI
+  // =========================
+  const $ = (id)=>document.getElementById(id);
+  const subTitle     = $("subTitle");
+  const pillEggs     = $("pillEggs");
+  const pillDist     = $("pillDist");
+  const pillSelected = $("pillSelected");
+  const msgEl        = $("msg");
+  const btnBack      = $("btnBack");
+  const btnCenter    = $("btnCenter");
+  const btnFollow    = $("btnFollow");
+  const btnAR        = $("btnAR");
+  const target       = $("target");
+
+  function toast(text, ms=2200){
+    msgEl.textContent = text;
+    msgEl.style.display = "block";
+    clearTimeout(toast._t);
+    toast._t = setTimeout(()=> msgEl.style.display="none", ms);
+  }
+
+  // =========================
+  // Estado
+  // =========================
+  let settings = {
+    gps_enabled: true,
+    gps_radius_meters: 3, // raio de captura (painel)
+    performance_mode: false,
+    gps_permission_text: "Para encontrar os ovos mais próximos, precisamos da sua localização."
+  };
+
+  let captureRadiusM = 3;
+  let gpsEnabled = true;
+  let perfMode = false;
+
+  let map, overlay, eggsLayer;
+  let userMarker = null;
+  let selectedEgg = null;
+
+  let followUser = false;
+  let lastCenterAt = 0;
+
+  let eggs = [];
+
+  // ícones
+  const eggIcon = L.divIcon({ className:"egg-icon", html:"🥚", iconSize:[32,32], iconAnchor:[16,16] });
+  const playerIcon = L.divIcon({ className:"player-icon", html:"📍", iconSize:[28,28], iconAnchor:[14,28] });
+
+  // =========================
+  // Utils
+  // =========================
+  function haversineMeters(lat1,lng1,lat2,lng2){
+    const R = 6371000;
+    const toRad = x => x*Math.PI/180;
+    const dLat = toRad(lat2-lat1);
+    const dLng = toRad(lng2-lng1);
+    const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLng/2)**2;
+    return 2*R*Math.asin(Math.sqrt(a));
+  }
+
+  function safeNum(n){
+    const v = Number(n);
+    return Number.isFinite(v) ? v : null;
+  }
+
+  async function loadJSON(url){
+    const res = await fetch(url, { cache:"no-store" });
+    if(!res.ok) throw new Error("Falha ao carregar: " + url);
+    return await res.json();
+  }
+
+  function setFollow(on){
+    followUser = on;
+    btnFollow.textContent = "Seguir: " + (followUser ? "ON" : "OFF");
+  }
+
+  // =========================
+  // Init Map
+  // =========================
+  function initMap(){
+    map = L.map("map", {
+      zoomControl: true,
+      attributionControl: false,
+      preferCanvas: true
+    });
+    eggsLayer = L.layerGroup().addTo(map);
+
+    // fallback inicial
+    map.setView([-23.5505, -46.6333], 18);
+  }
+
+  // =========================
+  // Floorplan overlay
+  // =========================
+  async function applyFloorplan(){
+    if(!shoppingId){
+      subTitle.textContent = "Sem shopping_id (mapa sem planta).";
+      toast("Dica: passe shopping_id na URL para mostrar a planta.", 3200);
+      return;
+    }
+
+    const fpAll = await loadJSON(FLOORPLANS_URL);
+    const rec = fpAll && typeof fpAll === "object" ? fpAll[shoppingId] : null;
+
+    if(!rec || !rec.image_url || !rec.bounds || !rec.bounds.sw || !rec.bounds.ne){
+      subTitle.textContent = "Planta não cadastrada/calibrada para este shopping.";
+      toast("Cadastre a planta e bounds SW/NE no painel ADM.", 3200);
+      return;
+    }
+
+    const sw = rec.bounds.sw;
+    const ne = rec.bounds.ne;
+
+    const swLat = safeNum(sw.lat), swLng = safeNum(sw.lng);
+    const neLat = safeNum(ne.lat), neLng = safeNum(ne.lng);
+
+    if(swLat===null || swLng===null || neLat===null || neLng===null){
+      subTitle.textContent = "Bounds inválidos.";
+      toast("Bounds inválidos no floorplans.json.", 3200);
+      return;
+    }
+
+    const bounds = L.latLngBounds(
+      L.latLng(swLat, swLng),
+      L.latLng(neLat, neLng)
+    );
+
+    overlay = L.imageOverlay(rec.image_url, bounds, {
+      opacity: 1,
+      interactive: false
+    }).addTo(map);
+
+    map.setMaxBounds(bounds.pad(0.08));
+    map.fitBounds(bounds, { padding:[20, 120] });
+
+    subTitle.textContent = "Planta aplicada • Shopping: " + shoppingId;
+  }
+
+  // =========================
+  // Settings
+  // =========================
+  async function loadSettings(){
+    try{
+      const s = await loadJSON(SETTINGS_URL);
+      if(s && typeof s === "object") settings = Object.assign(settings, s);
+    }catch(e){}
+
+    gpsEnabled = !!settings.gps_enabled;
+    perfMode = !!settings.performance_mode;
+
+    let r = Number(settings.gps_radius_meters);
+    if(!Number.isFinite(r)) r = 3;
+    if(r < 1) r = 1;
+    if(r > 200) r = 200;
+
+    captureRadiusM = r;
+    pillDist.textContent = "📏 raio: " + Math.round(captureRadiusM) + "m";
+  }
+
+  // =========================
+  // Eggs
+  // =========================
+  async function loadEggs(){
+  const items = await loadJSON(EGGS_URL);
+  if(!Array.isArray(items)) return [];
+
+  return items.filter(it => {
+    if(!it || !it.active) return false;
+    if(campaignId && it.campaign_id !== campaignId) return false;
+    const lat = safeNum(it.lat), lng = safeNum(it.lng);
+    if(lat===null || lng===null) return false;
+    return true;
+  });
+}
+
+  // =========================
+  // Anti-embolado (spread visual)
+  // - agrupa ovos por lat/lng "quase igual" e aplica offsets em pixels
+  // - NÃO altera o lat/lng real do ovo (distância continua correta)
+  // =========================
+  function buildSpreadLatLng(baseLat, baseLng, idx, total){
+    // círculo em pixels
+    const radiusPx = 18; // ajuste fino aqui
+    if(total <= 1) return L.latLng(baseLat, baseLng);
+
+    const angle = (Math.PI * 2) * (idx / total);
+    const dx = Math.cos(angle) * radiusPx;
+    const dy = Math.sin(angle) * radiusPx;
+
+    const basePoint = map.latLngToLayerPoint([baseLat, baseLng]);
+    const spreadPoint = L.point(basePoint.x + dx, basePoint.y + dy);
+    const spreadLatLng = map.layerPointToLatLng(spreadPoint);
+    return spreadLatLng;
+  }
+
+  function renderEggMarkers(newEggs){
+    eggs = newEggs;
+    pillEggs.textContent = "🥚 " + eggs.length;
+
+    eggsLayer.clearLayers();
+    selectedEgg = null;
+    pillSelected.textContent = "🎯 Ovo: nenhum";
+    btnAR.style.display = "none";
+    target.classList.remove("pulse");
+
+    if(!eggs.length){
+      toast("Nenhum ovo ativo para esta campanha.", 2500);
+      return;
+    }
+
+    // agrupar por coordenada "aproximada" (pra detectar colado)
+    const groups = new Map();
+    for(const it of eggs){
+      const key = `${Number(it.lat).toFixed(6)}|${Number(it.lng).toFixed(6)}`;
+      if(!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(it);
+    }
+
+    // cria markers
+    for(const [key, list] of groups.entries()){
+      list.forEach((it, idx) => {
+        const baseLat = Number(it.lat), baseLng = Number(it.lng);
+        const displayLL = buildSpreadLatLng(baseLat, baseLng, idx, list.length);
+
+        const m = L.marker(displayLL, { icon: eggIcon });
+        m.on("click", ()=>{
+          selectedEgg = it; // usa o IT REAL
+          pillSelected.textContent = "🎯 Ovo: " + (it.title || it.id);
+          toast("Ovo selecionado: " + (it.title || it.id), 1200);
+        });
+        m.addTo(eggsLayer);
+      });
+    }
+  }
+
+  // =========================
+  // GPS do jogador (movimento real)
+  // =========================
+  function startGPS(){
+    if(!gpsEnabled){
+      toast("GPS desativado nas configurações.", 3000);
+      return;
+    }
+    if(!navigator.geolocation){
+      toast("Seu navegador não suporta geolocalização.", 3000);
+      return;
+    }
+
+    const uiInterval = perfMode ? 1500 : 500;
+    let lastUiAt = 0;
+
+    navigator.geolocation.watchPosition(
+      (pos)=>{
+        const now = Date.now();
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+
+        if(!userMarker){
+          userMarker = L.marker([lat,lng], { icon: playerIcon }).addTo(map);
+        }else{
+          userMarker.setLatLng([lat,lng]);
+        }
+
+        if(followUser && (now - lastCenterAt) > (perfMode ? 1800 : 900)){
+          lastCenterAt = now;
+          map.panTo([lat,lng], { animate:true, duration: perfMode ? 0.25 : 0.5 });
+        }
+
+        if(now - lastUiAt < uiInterval) return;
+        lastUiAt = now;
+
+        // auto-seleciona o mais próximo se nenhum escolhido (só UX)
+        if(!selectedEgg && eggs.length){
+          let best = null, bestD = Infinity;
+          for(const it of eggs){
+            const d = haversineMeters(lat,lng, Number(it.lat), Number(it.lng));
+            if(d < bestD){ bestD = d; best = it; }
+          }
+          if(best){
+            selectedEgg = best;
+            pillSelected.textContent = "🎯 Ovo: " + (best.title || best.id);
+          }
+        }
+
+        if(selectedEgg){
+          const d = haversineMeters(lat,lng, Number(selectedEgg.lat), Number(selectedEgg.lng));
+          pillDist.textContent = "📏 " + Math.round(d) + "m • raio " + Math.round(captureRadiusM) + "m";
+
+          const can = d <= captureRadiusM;
+          btnAR.style.display = can ? "inline-block" : "none";
+          target.classList.toggle("pulse", can);
+        }
+      },
+      ()=>{
+        toast("Permissão negada ou erro no GPS.", 3200);
+      },
+      {
+        enableHighAccuracy: !perfMode,
+        timeout: 15000,
+        maximumAge: perfMode ? 2000 : 0
+      }
+    );
+  }
+
+  // =========================
+  // Pokémon style: só captura tocando no alvo
+  // =========================
+  function canCaptureNow(){
+    if(!selectedEgg) return { ok:false, reason:"Selecione um ovo primeiro." };
+    if(!userMarker) return { ok:false, reason:"Aguardando localização do jogador…" };
+
+    const u = userMarker.getLatLng();
+    const d = haversineMeters(u.lat, u.lng, Number(selectedEgg.lat), Number(selectedEgg.lng));
+
+    if(d > captureRadiusM){
+      return { ok:false, reason:`Você está a ${Math.round(d)}m. Aproxime-se para capturar.` };
+    }
+    return { ok:true, reason:"" };
+  }
+
+  function goToAR(){
+    const check = canCaptureNow();
+    if(!check.ok){
+      toast(check.reason, 2200);
+      return;
+    }
+
+    const url = new URL(arPage, location.origin);
+    url.searchParams.set("egg_id", selectedEgg.id);
+    if(campaignId) url.searchParams.set("campaign_id", campaignId);
+    url.searchParams.set("return_to", returnTo);
+
+    location.href = url.toString();
+  }
+
+  // =========================
+  // Botões
+  // =========================
+  btnBack.addEventListener("click", ()=> location.href = returnTo);
+
+  btnCenter.addEventListener("click", ()=>{
+    if(userMarker){
+      map.setView(userMarker.getLatLng(), Math.max(map.getZoom(), 19), { animate:true });
+    }else{
+      toast("Localização ainda não disponível.", 1500);
+    }
+  });
+
+  btnFollow.addEventListener("click", ()=>{
+    setFollow(!followUser);
+    toast(followUser ? "Seguindo jogador ✅" : "Seguir desligado", 1200);
+  });
+
+  target.addEventListener("click", goToAR);
+  btnAR.addEventListener("click", goToAR);
+
+  // =========================
+  // Boot
+  // =========================
+  (async function boot(){
+    initMap();
+
+    await loadSettings();
+    await applyFloorplan();
+
+    eggs = await loadEggs();
+    renderEggMarkers(eggs);
+
+    // zoom mais “fechado” se tem overlay e ovos
+    if(overlay && eggs.length){
+      const boundsEggs = L.latLngBounds(eggs.map(it => [Number(it.lat), Number(it.lng)]));
+      map.fitBounds(boundsEggs.pad(0.35), { padding:[20, 120], maxZoom: 21 });
+      map.setZoom(Math.max(map.getZoom(), 19));
+    }
+
+    startGPS();
+    toast("Toque no 🥚 para selecionar. Aproxime-se e toque no alvo 🎯 para capturar.", 3500);
+  })();
+
+})();
+</script>
+</body>
+</html>

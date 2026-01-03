@@ -1,0 +1,46 @@
+[
+    {
+        "id": "shop_2b9b94a11984",
+        "name": "novo shopping",
+        "cnpj": "1214454640445454545454",
+        "city": "rio",
+        "state": "",
+        "address": "dhhihiuhiuhrgiu",
+        "active": true,
+        "created_at": "2025-12-16T23:00:19-03:00",
+        "updated_at": "2025-12-16T23:00:19-03:00"
+    },
+    {
+        "id": "shop_80e84c2eff2e",
+        "name": "shopping 3",
+        "cnpj": "1111111111111111",
+        "city": "campos",
+        "state": "",
+        "address": "ihefewhfiuhewiufhe",
+        "active": true,
+        "created_at": "2025-12-16T23:14:07-03:00",
+        "updated_at": "2025-12-16T23:14:07-03:00"
+    },
+    {
+        "id": "shop_767419f76471",
+        "name": "shoping 3",
+        "cnpj": "1214454640445454545454",
+        "city": "sp",
+        "state": "",
+        "address": "rua pompeia",
+        "active": true,
+        "created_at": "2025-12-20T14:23:52-03:00",
+        "updated_at": "2025-12-20T14:23:52-03:00"
+    },
+    {
+        "id": "shop_99f621208024",
+        "name": "Bourbon",
+        "cnpj": "1214454640445454545454",
+        "city": "são paulo",
+        "state": "",
+        "address": "rua pompeia",
+        "active": true,
+        "created_at": "2025-12-20T14:41:59-03:00",
+        "updated_at": "2025-12-20T14:41:59-03:00"
+    }
+]

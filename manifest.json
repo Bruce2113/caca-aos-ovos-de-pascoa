@@ -1,0 +1,9 @@
+{
+  "name": "Caça aos Ovos de Páscoa",
+  "short_name": "Caça aos Ovos",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#5b3fd9",
+  "icons": []
+}
